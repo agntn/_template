@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
@@ -199,7 +200,10 @@ async function checkoutServer(
     const path = join(checkout, "src", file);
     writeFileSync(path, patch(readFileSync(path, "utf8")));
   }
-  const client = new Client({ name: "template-test", version: "1.0.0" });
+  const client = new Client(
+    { name: "template-test", version: "1.0.0" },
+    { versionNegotiation: { mode: "legacy" } },
+  );
   await client.connect(
     new StdioClientTransport({
       command: process.execPath,
@@ -209,6 +213,54 @@ async function checkoutServer(
     }),
   );
   return { checkout, client };
+}
+
+/** Both builds of `template-ts mcp`, each met by a 2026 client and by a 2025 one. */
+const sessions = [
+  { client: "2026", from: "source", env: {}, mode: { pin: "2026-07-28" }, era: /^2026-07-28$/u },
+  {
+    client: "2026",
+    from: "bundle",
+    env: { TEMPLATE_TS_DIST: "1" },
+    mode: { pin: "2026-07-28" },
+    era: /^2026-07-28$/u,
+  },
+  { client: "2025", from: "source", env: {}, mode: "legacy", era: /^2025-/u },
+  {
+    client: "2025",
+    from: "bundle",
+    env: { TEMPLATE_TS_DIST: "1" },
+    mode: "legacy",
+    era: /^2025-/u,
+  },
+] as const;
+
+/** The paths call every session makes. */
+const paths = { name: "template_paths", arguments: { appName: "vitest-app" } };
+
+/**
+ * Connects a client of one protocol era to the built bin.
+ * @param extraEnv - Environment on top of the shared one.
+ * @param mode - `legacy` opens with initialize, a pin with `server/discover`.
+ * @returns {Promise<Client>} The connected client.
+ */
+async function connect(
+  extraEnv: Readonly<Record<string, string>>,
+  mode: "legacy" | Readonly<{ pin: string }>,
+) {
+  const client = new Client(
+    { name: "template-test", version: "1.0.0" },
+    { versionNegotiation: { mode } },
+  );
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [join(root, "dist/cli.mjs"), "mcp"],
+      env: { ...env, ...extraEnv },
+      stderr: "ignore",
+    }),
+  );
+  return client;
 }
 
 describe.skipIf(!existsSync(join(root, "dist/cli.mjs")))(
@@ -221,6 +273,69 @@ describe.skipIf(!existsSync(join(root, "dist/cli.mjs")))(
     it("keeps the bundle under TEMPLATE_TS_DIST=1", () => {
       expect(serve(root, { TEMPLATE_TS_DIST: "1" })).toMatchObject(served("bundle"));
     });
+
+    it.each(sessions)(
+      "answers a $client client from the $from",
+      async ({ env: extra, mode, era }) => {
+        const client = await connect(extra, mode);
+        try {
+          expect(client.getNegotiatedProtocolVersion()).toMatch(era);
+          const { tools } = await client.listTools();
+          expect(tools.map((tool) => tool.name)).toEqual(["template_paths"]);
+          const answer = await client.callTool(paths);
+          expect(answer.isError).not.toBe(true);
+          expect(answer.content).toMatchObject([{ type: "text" }]);
+        } finally {
+          await client.close();
+        }
+      },
+    );
+
+    it.each(sessions.filter(({ client }) => client === "2026"))(
+      "keeps a 2026 subscription open from the $from",
+      async ({ env: extra, mode }) => {
+        const client = await connect(extra, mode);
+        try {
+          const subscription = await client.listen({ toolsListChanged: true });
+          const open = Symbol("open");
+          expect(await Promise.race([subscription.closed, delay(500, open)])).toBe(open);
+          expect((await client.callTool(paths)).isError).not.toBe(true);
+          await subscription.close();
+          expect(await subscription.closed).toBe("local");
+        } finally {
+          await client.close();
+        }
+      },
+    );
+
+    it.each(sessions.filter(({ client }) => client === "2026"))(
+      "keeps 2026 after a bare notification, from the $from",
+      ({ env: extra }) => {
+        const meta = {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientInfo": { name: "template-test", version: "1.0.0" },
+          "io.modelcontextprotocol/clientCapabilities": {},
+        };
+        const lines = [
+          { jsonrpc: "2.0", id: 1, method: "server/discover", params: { _meta: meta } },
+          { jsonrpc: "2.0", method: "notifications/roots/list_changed", params: {} },
+          { jsonrpc: "2.0", id: 2, method: "tools/call", params: { ...paths, _meta: meta } },
+        ];
+        const { stdout } = spawnSync(process.execPath, [join(root, "dist/cli.mjs"), "mcp"], {
+          encoding: "utf8",
+          env: { ...env, ...extra },
+          input: lines.map((line) => `${JSON.stringify(line)}\n`).join(""),
+          timeout: 20_000,
+        });
+        const replies = stdout
+          .split("\n")
+          .filter(Boolean)
+          .map((line) => JSON.parse(line) as { id?: unknown });
+        expect(replies.find((reply) => reply.id === 2)).toMatchObject({
+          result: { resultType: "complete" },
+        });
+      },
+    );
 
     it("keeps the bundle when the package sits under node_modules", () => {
       // Node refuses to strip types there, so a copy that ships `src` still takes the bundle.
