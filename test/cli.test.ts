@@ -357,10 +357,10 @@ describe.skipIf(!existsSync(join(root, "dist/cli.mjs")))(
       const { checkout, client } = await checkoutServer({
         "tools.ts": (tools) =>
           tools.replace(
-            "  execute: async ({ appName }) => (await loadOperations()).templatePaths(appName),",
-            `  execute: async ({ appName }, { progress }) => {
+            "  execute: async ({ appName }, { signal }) => (await loadOperations(signal)).templatePaths(appName),",
+            `  execute: async ({ appName }, { signal, progress }) => {
     progress?.("resolving");
-    return (await loadOperations()).templatePaths(appName);
+    return (await loadOperations(signal)).templatePaths(appName);
   },`,
           ),
       });
