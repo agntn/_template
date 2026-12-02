@@ -1,5 +1,7 @@
 gitChecks: false
 
+pmOnFail: ignore
+
 allowBuilds:
   "@google/genai": false
   esbuild: true
