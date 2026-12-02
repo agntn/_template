@@ -11,7 +11,7 @@ export const helloCommand = defineTool({
     { name: Type.Optional(Type.String({ description: "Name to greet" })) },
     { additionalProperties: false },
   ),
-  cli: { command: "hello", positional: ["name"] },
+  cli: { command: "hello", positional: ["name"], plain: ["name"] },
   execute: ({ name }) => {
     const greeted = name || "world";
     return { content: [{ type: "text", text: `Hello, ${greeted}!` }], details: { name: greeted } };
