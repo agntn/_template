@@ -180,11 +180,14 @@ const refused = {
 
 /**
  * Starts `mcp` from the built bin of a checkout copy and connects a client to it.
- * @param patch - Rewrites `src/tool-operations.ts` before the server starts.
+ * @param patches - Rewrites of files under `src/`, keyed by their path there.
  * @param reuse - A copy made by an earlier call, served again as it stands.
  * @returns {Promise<{ checkout: string, client: Client }>} The copy and the connected client.
  */
-async function checkoutServer(patch?: (operations: string) => string, reuse?: string) {
+async function checkoutServer(
+  patches: Readonly<Record<string, (source: string) => string>> = {},
+  reuse?: string,
+) {
   const checkout = reuse ?? mkdtempSync(join(tmpdir(), "template-ts-cli-"));
   if (reuse === undefined) {
     for (const entry of ["dist", "src", "package.json"]) {
@@ -192,8 +195,10 @@ async function checkoutServer(patch?: (operations: string) => string, reuse?: st
     }
     symlinkSync(join(root, "node_modules"), join(checkout, "node_modules"), "dir");
   }
-  const operations = join(checkout, "src/tool-operations.ts");
-  if (patch) writeFileSync(operations, patch(readFileSync(operations, "utf8")));
+  for (const [file, patch] of Object.entries(patches)) {
+    const path = join(checkout, "src", file);
+    writeFileSync(path, patch(readFileSync(path, "utf8")));
+  }
   const client = new Client({ name: "template-test", version: "1.0.0" });
   await client.connect(
     new StdioClientTransport({
@@ -275,25 +280,63 @@ describe.skipIf(!existsSync(join(root, "dist/cli.mjs")))(
       }
     });
 
-    it("blames a pull that lands mid-call for the failure, not the tool", async () => {
+    it("refuses before the tool runs, not only after it answers", async () => {
+      const { checkout, client } = await checkoutServer({
+        "tool-operations.ts": (operations) =>
+          `import { writeFileSync } from "node:fs";\n${operations.replace(
+            "  const paths = resolveAppPaths(appName);",
+            `  writeFileSync(new URL("../ran", import.meta.url), "");
+  const paths = resolveAppPaths(appName);`,
+          )}`,
+      });
+      try {
+        await client.listTools();
+        writeFileSync(join(checkout, "src/pulled.ts"), "export {};\n");
+
+        expect(
+          await client.callTool({ name: "template_paths", arguments: { appName: "vitest-app" } }),
+        ).toMatchObject(refused);
+        expect(existsSync(join(checkout, "ran"))).toBe(false);
+      } finally {
+        await client.close();
+        rmSync(checkout, { recursive: true, force: true });
+      }
+    });
+
+    it("refuses a pull that lands while src/ is still loading", async () => {
+      /** A module of the static graph writes into `src/` as it loads, the way a pull would. */
+      const { checkout, client } = await checkoutServer({
+        "tool-contract.ts": (contract) =>
+          `import { writeFileSync } from "node:fs";\nwriteFileSync(new URL("./pulled.ts", import.meta.url), "export {};\\n");\n${contract}`,
+      });
+      try {
+        expect(
+          await client.callTool({ name: "template_paths", arguments: { appName: "vitest-app" } }),
+        ).toMatchObject(refused);
+      } finally {
+        await client.close();
+        rmSync(checkout, { recursive: true, force: true });
+      }
+    });
+
+    it("refuses whatever a call returns once a pull lands mid-call", async () => {
       /** The executor writes into `src/` on every call, and the app name `fails` makes it throw. */
-      const { checkout, client } = await checkoutServer(
-        (operations) =>
+      const { checkout, client } = await checkoutServer({
+        "tool-operations.ts": (operations) =>
           `import { writeFileSync } from "node:fs";\n${operations.replace(
             "  const paths = resolveAppPaths(appName);",
             `  writeFileSync(new URL(\`./pulled-\${appName}.ts\`, import.meta.url), "export {};\\n");
   if (appName === "fails") throw new Error("boom");
   const paths = resolveAppPaths(appName);`,
           )}`,
-      );
+      });
       try {
-        const kept = await client.callTool({
-          name: "template_paths",
-          arguments: { appName: "kept" },
-        });
-        expect(kept.isError).not.toBe(true);
+        /** A lazy import may have read the pulled tree, so even a success isn't trusted. */
+        expect(
+          await client.callTool({ name: "template_paths", arguments: { appName: "kept" } }),
+        ).toMatchObject(refused);
 
-        const fresh = await checkoutServer(undefined, checkout);
+        const fresh = await checkoutServer({}, checkout);
         try {
           expect(
             await fresh.client.callTool({
@@ -304,6 +347,31 @@ describe.skipIf(!existsSync(join(root, "dist/cli.mjs")))(
         } finally {
           await fresh.client.close();
         }
+      } finally {
+        await client.close();
+        rmSync(checkout, { recursive: true, force: true });
+      }
+    });
+
+    it("lets progress through while it watches src/", async () => {
+      const { checkout, client } = await checkoutServer({
+        "tools.ts": (tools) =>
+          tools.replace(
+            "  execute: async ({ appName }) => (await loadOperations()).templatePaths(appName),",
+            `  execute: async ({ appName }, { progress }) => {
+    progress?.("resolving");
+    return (await loadOperations()).templatePaths(appName);
+  },`,
+          ),
+      });
+      const messages: unknown[] = [];
+      try {
+        const answer = await client.callTool(
+          { name: "template_paths", arguments: { appName: "vitest-app" } },
+          { onprogress: ({ message }) => messages.push(message) },
+        );
+        expect(answer.isError).not.toBe(true);
+        expect(messages).toEqual(["resolving"]);
       } finally {
         await client.close();
         rmSync(checkout, { recursive: true, force: true });
