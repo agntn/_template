@@ -61,7 +61,7 @@ describe("template-ts CLI", () => {
     expect(run("paths", "my.app")).toMatchObject({
       code: 1,
       stdout: "",
-      stderr: 'Invalid arguments at /appName: must match pattern "^[A-Za-z0-9][A-Za-z0-9_-]*$"\n',
+      stderr: 'Invalid arguments at <APP-NAME>: must match pattern "^[A-Za-z0-9][A-Za-z0-9_-]*$"\n',
     });
     expect(run("hello")).toMatchObject({ code: 0, stdout: "Hello, world!\n" });
     expect(run("hello", "Ori")).toMatchObject({ code: 0, stdout: "Hello, Ori!\n" });
