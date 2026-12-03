@@ -111,7 +111,9 @@ jobs:
     concurrency:
       group: pack-${{ github.ref }}
       cancel-in-progress: false
-    permissions: {}
+    # A private package's checkout needs this, and a job inherits no permission from `test`.
+    permissions:
+      contents: read
     outputs:
       files: ${{ steps.pack.outputs.files }}
     steps:

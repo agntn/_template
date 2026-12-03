@@ -31,6 +31,11 @@ describe("a release", () => {
     expect(needs("publish")).toBe("pack");
   });
 
+  /** A private repo created from the template can't check out the tag without it. */
+  it("lets the pack job read the repository", () => {
+    expect(job("pack")).toMatch(/^ {4}permissions:\n {6}contents: read$/mu);
+  });
+
   /** `uppt/pack` builds nothing, so `dist/` comes from prepack. */
   it("builds dist through prepack", () => {
     const manifest = JSON.parse(read("package.json")) as { scripts: Record<string, string> };
