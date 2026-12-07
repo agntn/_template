@@ -14,8 +14,8 @@ catalogs:
       version: 1.8.0
   deps:
     '@agntn/tools':
-      specifier: 0.4.1
-      version: 0.4.1
+      specifier: 0.4.2
+      version: 0.4.2
     '@modelcontextprotocol/server':
       specifier: 2.4.0
       version: 2.4.0
@@ -54,7 +54,7 @@ importers:
     dependencies:
       '@agntn/tools':
         specifier: catalog:deps
-        version: 0.4.1(@earendil-works/pi-coding-agent@1.5.0(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.4)(ws@8.22.1)(zod@4.4.3))(@modelcontextprotocol/server@2.4.0)(@oh-my-pi/pi-coding-agent@18.17.0)(ai@7.0.177(zod@4.4.3))(zod@4.4.3)
+        version: 0.4.2(@earendil-works/pi-coding-agent@1.5.0(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.4)(ws@8.22.1)(zod@4.4.3))(@modelcontextprotocol/server@2.4.0)(@oh-my-pi/pi-coding-agent@18.17.0)(ai@7.0.177(zod@4.4.3))(zod@4.4.3)
       '@modelcontextprotocol/server':
         specifier: catalog:deps
         version: 2.4.0
@@ -79,7 +79,7 @@ importers:
         version: 7.0.177(zod@4.4.3)
       obuild:
         specifier: catalog:dev
-        version: 0.4.45(dotenv@17.3.1)(jiti@2.7.0)(typescript@7.0.2)
+        version: 0.4.45(jiti@2.7.0)(typescript@7.0.2)
       typescript:
         specifier: catalog:dev
         version: 7.0.2
@@ -100,8 +100,8 @@ packages:
       oxlint: '>=1.78.0'
       oxlint-tsgolint: '>=7.0.2001'
 
-  '@agntn/tools@0.4.1':
-    resolution: {integrity: sha512-5zn3SAGYImaGceMktUPfdz9jN3O+anYwg1fJh4c6igk1anCVuUxS0JteETpm4AiJ7UZMqqOfhmtwJOBjRDg/5g==}
+  '@agntn/tools@0.4.2':
+    resolution: {integrity: sha512-Gz4wZ8SkYyOlhjKZ7sRkBeKwOButulaK2OFr0jqyISKB0csUjmQttTuzu0bsE0eQ2iVAdZk6DeaKhDLICCXsTg==}
     engines: {node: '>=26'}
     peerDependencies:
       '@earendil-works/pi-coding-agent': '>=0.84.2 <2'
@@ -1697,10 +1697,6 @@ packages:
   dom-accessibility-api@0.5.16:
     resolution: {integrity: sha512-X7BJ2yElsnOJ30pZF4uIIDfBEVgF4XEBxL9Bxhy6dnrm5hkzqmsWHGTiHqRiITNhMyFLyAiWndIJP7Z1NTteDg==}
 
-  dotenv@17.3.1:
-    resolution: {integrity: sha512-IO8C/dzEb6O3F9/twg6ZLXz164a2fhTnEWb95H23Dm4OuN+92NmEAlTrupP9VW6Jm3sO26tQlqyvyi4CsnY9GA==}
-    engines: {node: '>=12'}
-
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
@@ -2430,7 +2426,7 @@ snapshots:
       oxlint: 1.94.0(oxlint-tsgolint@7.0.2009)(vite-plus@1.8.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(@vitest/ui@5.1.1)(jiti@2.7.0)(oxlint-tsgolint@7.0.2009)(typescript@7.0.2)(yaml@2.9.0))
       oxlint-tsgolint: 7.0.2009
 
-  '@agntn/tools@0.4.1(@earendil-works/pi-coding-agent@1.5.0(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.4)(ws@8.22.1)(zod@4.4.3))(@modelcontextprotocol/server@2.4.0)(@oh-my-pi/pi-coding-agent@18.17.0)(ai@7.0.177(zod@4.4.3))(zod@4.4.3)':
+  '@agntn/tools@0.4.2(@earendil-works/pi-coding-agent@1.5.0(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.4)(ws@8.22.1)(zod@4.4.3))(@modelcontextprotocol/server@2.4.0)(@oh-my-pi/pi-coding-agent@18.17.0)(ai@7.0.177(zod@4.4.3))(zod@4.4.3)':
     optionalDependencies:
       '@earendil-works/pi-coding-agent': 1.5.0(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.4)(ws@8.22.1)(zod@4.4.3)
       '@modelcontextprotocol/server': 2.4.0
@@ -3662,7 +3658,7 @@ snapshots:
 
   buffer-equal-constant-time@1.0.1: {}
 
-  c12@4.0.0-rc.2(dotenv@17.3.1)(jiti@2.7.0):
+  c12@4.0.0-rc.2(jiti@2.7.0):
     dependencies:
       confbox: 0.3.1
       defu: 6.1.7
@@ -3671,7 +3667,6 @@ snapshots:
       pkg-types: 2.3.3
       rc9: 3.1.0
     optionalDependencies:
-      dotenv: 17.3.1
       jiti: 2.7.0
 
   chai@6.3.0: {}
@@ -3721,8 +3716,6 @@ snapshots:
   diff@8.0.4: {}
 
   dom-accessibility-api@0.5.16: {}
-
-  dotenv@17.3.1: {}
 
   dts-resolver@3.0.0: {}
 
@@ -3980,9 +3973,9 @@ snapshots:
 
   obug@3.0.0: {}
 
-  obuild@0.4.45(dotenv@17.3.1)(jiti@2.7.0)(typescript@7.0.2):
+  obuild@0.4.45(jiti@2.7.0)(typescript@7.0.2):
     dependencies:
-      c12: 4.0.0-rc.2(dotenv@17.3.1)(jiti@2.7.0)
+      c12: 4.0.0-rc.2(jiti@2.7.0)
       consola: 3.4.2
       defu: 6.1.7
       exsolve: 1.1.3
