@@ -48,7 +48,7 @@ catalog:
 
 catalogs:
   deps:
-    "@agntn/tools": 0.4.1
+    "@agntn/tools": 0.4.2
     "@modelcontextprotocol/server": 2.4.0
   dev:
     "@agntn/ox": 0.1.0
