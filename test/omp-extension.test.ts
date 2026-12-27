@@ -11,6 +11,7 @@ import templateExtension from "../extensions/omp/template.ts";
 import { APP_NAME_MAX_LENGTH, APP_NAME_PATTERN } from "../src/tool-contract.ts";
 import { pathsTool } from "../src/tools.ts";
 import {
+  omp18Theme,
   ompTestTheme as theme,
   ompToolContext,
   registerOmpExtension,
@@ -24,8 +25,11 @@ async function registerTemplateTool(): Promise<ToolDefinition> {
   return (await registerOmpExtension(templateExtension)).tool("template_paths");
 }
 
-function renderedText(component: unknown): string {
-  return (component as { text: string }).text;
+function renderedText(
+  component: Readonly<{ render(width: number): readonly string[] }> | undefined,
+): string {
+  if (!component) throw new Error("Missing OMP renderer");
+  return component.render(200).join("\n");
 }
 
 describe("omp template extension", () => {
@@ -85,19 +89,20 @@ describe("omp template extension", () => {
   });
 
   it.each([
-    [false, undefined, "success:status.done"],
-    [true, undefined, "muted:status.pending"],
-    [true, 3, "frame-1"],
+    [false, undefined, "success(status.done)", theme],
+    [true, undefined, "muted(status.pending)", theme],
+    [true, 3, "frame-1", theme],
+    [false, undefined, "success(status.done)", omp18Theme],
   ] as const)(
-    "draws the call status with the host theme (partial=%s, frame=%s)",
-    async (isPartial, spinnerFrame, icon) => {
+    "draws the call status with the host theme (case %#, partial=%s, frame=%s)",
+    async (isPartial, spinnerFrame, icon, hostTheme) => {
       const tool = await registerTemplateTool();
 
       const text = renderedText(
         tool.renderCall?.(
           { appName: "my-app" },
           { expanded: false, isPartial, spinnerFrame },
-          theme,
+          hostTheme,
         ),
       );
 
@@ -114,7 +119,7 @@ describe("omp template extension", () => {
     );
 
     expect(text).not.toMatch(CONTROL_BYTES);
-    expect(text).toBe("success:status.done accent(Template Paths): muted(appname next)");
+    expect(text).toBe("success(status.done) accent(Template Paths): muted(appname next)");
   });
 
   it("replaces line separators and format characters in renderCall", async () => {
@@ -126,7 +131,7 @@ describe("omp template extension", () => {
     );
 
     expect(text).toBe(
-      "success:status.done accent(Template Paths): muted(safe forged line evil tail)",
+      "success(status.done) accent(Template Paths): muted(safe forged line evil tail)",
     );
   });
 
@@ -150,7 +155,7 @@ describe("omp template extension", () => {
       tool.renderCall?.({ appName: 42 }, { expanded: false, isPartial: true }, theme),
     );
 
-    expect(text).toBe("muted:status.pending accent(Template Paths): muted(42)");
+    expect(text).toBe("muted(status.pending) accent(Template Paths): muted(42)");
   });
 
   it("sanitizes result data in renderResult and keeps the read badge", async () => {
@@ -170,7 +175,7 @@ describe("omp template extension", () => {
 
     expect(text).not.toMatch(CONTROL_BYTES_BUT_LF);
     expect(text).toBe(
-      "success:status.done accent(Template Paths) accent([read]) dim(config /home/user/.config/app | data /home/user/.local/share/app | cache /home/user/.cache/ app)\ntoolOutput(ok)",
+      "success(status.done) accent(Template Paths) accent([read]) dim(config /home/user/.config/app | data /home/user/.local/share/app | cache /home/user/.cache/ app)\ntoolOutput(ok)",
     );
   });
 
@@ -182,6 +187,8 @@ describe("omp template extension", () => {
       tool.renderResult?.(result, { expanded: false, isPartial: false }, theme),
     );
 
-    expect(text).toBe("error:status.error accent(Template Paths) accent([read])\ntoolOutput(boom)");
+    expect(text).toBe(
+      "error(status.error) accent(Template Paths) accent([read])\ntoolOutput(boom)",
+    );
   });
 });
