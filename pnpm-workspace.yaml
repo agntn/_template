@@ -57,7 +57,7 @@ catalogs:
     "@oh-my-pi/pi-coding-agent": 18.17.0
     "@types/node": 26.6.12
     ai: 7.0.189
-    obuild: 0.4.45
+    obuild: 0.4.46
     typescript: 7.0.2
 
 cleanupUnusedCatalogs: true
